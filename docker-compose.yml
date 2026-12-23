@@ -1,0 +1,11 @@
+services:
+  app:
+    build: .
+    image: tablerito
+    ports:
+      - "8080:8080"
+    volumes:
+      - attachments:/app/attachments
+
+volumes:
+  attachments:

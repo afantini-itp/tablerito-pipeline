@@ -1,9 +1,17 @@
 stages:
   - test
   - build
+  - scan
 
 variables:
   IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+  IMAGE_LATEST: $CI_REGISTRY_IMAGE:latest
+
+lint:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:10.0-noble
+  script:
+    - dotnet format --verify-no-changes
 
 test:
   stage: test
@@ -20,5 +28,19 @@ build:
     - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
     - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
-    - docker build -t "$IMAGE_TAG" .
+    - docker build -t "$IMAGE_TAG" -t "$IMAGE_LATEST" .
     - docker push "$IMAGE_TAG"
+    - docker push "$IMAGE_LATEST"
+
+trivy:
+  stage: scan
+  image:
+    name: aquasec/trivy:0.77.0
+    entrypoint: [""]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  variables:
+    GIT_STRATEGY: none
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | trivy registry login --username "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - trivy image --severity HIGH,CRITICAL --no-progress "$IMAGE_TAG"

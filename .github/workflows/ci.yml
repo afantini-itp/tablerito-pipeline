@@ -7,6 +7,17 @@ on:
     branches: [main]
 
 jobs:
+  lint:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - run: dotnet format --verify-no-changes
+
   test:
     runs-on: ubuntu-24.04
     steps:
@@ -19,7 +30,7 @@ jobs:
       - run: dotnet test
 
   build:
-    needs: test
+    needs: [lint, test]
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
@@ -33,6 +44,25 @@ jobs:
 
       - name: Build and push
         run: |
+          REPO="ghcr.io/${GITHUB_REPOSITORY,,}"
+          TAG="${GITHUB_SHA:0:8}"
+          docker build -t "$REPO:$TAG" -t "$REPO:latest" .
+          docker push "$REPO:$TAG"
+          docker push "$REPO:latest"
+
+  trivy:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      packages: read
+    steps:
+      - name: Login to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin
+
+      - name: Scan image
+        run: |
           IMAGE="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_SHA:0:8}"
-          docker build -t "$IMAGE" .
-          docker push "$IMAGE"
+          docker run --rm \
+            -v "$HOME/.docker/config.json:/root/.docker/config.json:ro" \
+            aquasec/trivy:0.77.0 image --severity HIGH,CRITICAL --no-progress "$IMAGE"
