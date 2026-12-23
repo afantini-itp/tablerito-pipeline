@@ -2,6 +2,7 @@
 .gitignore
 .gitattributes
 .gitlab-ci.yml
+.github
 Dockerfile
 README.md
 deploy.sh
