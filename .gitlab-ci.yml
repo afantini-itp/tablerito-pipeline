@@ -1,0 +1,22 @@
+stages:
+  - test
+  - build
+
+variables:
+  IMAGE_TAG: $CI_REGISTRY_IMAGE:$CI_COMMIT_SHORT_SHA
+
+test:
+  stage: test
+  image: mcr.microsoft.com/dotnet/sdk:10.0-noble
+  script:
+    - dotnet test
+
+build:
+  stage: build
+  image: docker:29
+  services:
+    - docker:29-dind
+  script:
+    - echo "$CI_REGISTRY_PASSWORD" | docker login -u "$CI_REGISTRY_USER" --password-stdin "$CI_REGISTRY"
+    - docker build -t "$IMAGE_TAG" .
+    - docker push "$IMAGE_TAG"
